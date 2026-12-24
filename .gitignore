@@ -1,0 +1,9 @@
+# Local Blender export scripts & dev server helpers (keep GitHub Pages bundle pure static)
+export_web_glb.py
+export_apartment_glb.py
+start_server.py
+*.bat
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

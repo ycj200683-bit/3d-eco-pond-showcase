@@ -1,0 +1,6 @@
+# Force binary GLB models to be stored as normal Git objects (never LFS pointers) so GitHub Pages serves them directly
+*.glb binary -text -filter
+*.png binary
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf

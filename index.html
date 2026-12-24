@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D 建筑与生态交互双展馆 · 江南生态鱼塘 &amp; 95㎡ 北欧原木公寓</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- WebGL 3D Canvas Host -->
+  <div id="canvas-container"></div>
+
+  <!-- Camera Snapshot Shutter Flash -->
+  <div id="shutter-flash" class="shutter-flash"></div>
+
+  <!-- 3D Projected Hotspots & Ruler Measurement Badges -->
+  <div id="hotspots-layer" aria-label="3D 交互热点标注"></div>
+  <div id="measure-layer" aria-label="3D 测距浮标"></div>
+
+  <!-- 3D Hover Interactive Object Discovery Tooltip -->
+  <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay">
+    <div class="loader-card">
+      <div class="loader-seal">3D 交互沙盒</div>
+      <h2 id="loading-title">江南锦鲤生态大鱼塘 · 3D 交互展厅</h2>
+      <p id="loading-status">正在载入三维模型与深度交互系统…</p>
+      <div class="progress-track">
+        <div id="loading-bar" class="progress-fill"></div>
+      </div>
+      <div class="loader-meta">
+        <span>生态水质仿真</span>
+        <span>·</span>
+        <span>许愿河灯与逗鱼</span>
+        <span>·</span>
+        <span>全屋智能家居与换装</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Left Exhibition Header & Dual-Hall Switcher -->
+  <header class="hud-header">
+    <div class="brand-badge">
+      <div class="brand-top">
+        <span class="brand-dot"></span>
+        <div>
+          <h1 id="hall-title">江南锦鲤生态大鱼塘</h1>
+          <p id="hall-subtitle" class="subtitle">12m × 9m 新中式剖切 · 实时生态仿真沙盒</p>
+        </div>
+      </div>
+      <div class="hall-switcher" role="tablist" aria-label="展馆切换">
+        <button id="tab-pond" class="hall-tab active" data-hall="pond" role="tab" aria-selected="true">
+          🐟 生态大鱼塘
+        </button>
+        <button id="tab-apartment" class="hall-tab" data-hall="apartment" role="tab" aria-selected="false">
+          🏠 95㎡ 原木公寓
+        </button>
+      </div>
+    </div>
+
+    <div class="status-pills">
+      <span id="pill-mode" class="pill pill-accent">互动模式</span>
+      <button id="pill-koi" class="pill pill-clickable" title="点击打开锦鲤品种图鉴与水下追拍视角">🐟 锦鲤 22 尾</button>
+      <span id="pill-feed" class="pill">投喂 0 次</span>
+      <span id="pill-fps" class="pill pill-muted">-- FPS</span>
+    </div>
+  </header>
+
+  <!-- Top-Right Quick Action Bar -->
+  <div class="quick-bar">
+    <button id="btn-feed-burst" class="qbtn qbtn-gold" title="在观鱼栈桥前方抛洒一把鱼食">
+      <span class="qicon">✦</span> 撒鱼食
+    </button>
+    <button id="btn-tour" class="qbtn" title="开启或停止电影级自动导览巡游">
+      <span class="qicon">▶</span> 巡游
+    </button>
+    <button id="btn-audio" class="qbtn" title="开启或关闭自然环境声景与交互音效">
+      <span class="qicon">🔇</span> 声景
+    </button>
+    <button id="btn-snapshot" class="qbtn" title="导出纯净 3D 高清 PNG 截图">
+      <span class="qicon">📷</span> 快照
+    </button>
+    <button id="btn-roam-mode" class="qbtn" title="切换轨道查看与键鼠 WASD 漫游模式">
+      <span class="qicon">⌖</span> 漫游
+    </button>
+    <button id="btn-auto-orbit" class="qbtn qbtn-compact" title="开启或暂停自动环绕">⟳</button>
+    <button id="btn-toggle-panel" class="qbtn qbtn-icon" title="折叠或展开右侧控制台">☰</button>
+  </div>
+
+  <!-- Right Collapsible Glassmorphic Control Panel -->
+  <aside id="control-panel" class="control-panel">
+    <!-- Section 1: Camera Presets -->
+    <section class="panel-section">
+      <div class="section-title">
+        <span>镜头飞镜导览</span>
+        <span class="tag">6 机位</span>
+      </div>
+      <div id="camera-grid" class="btn-grid-2"></div>
+    </section>
+
+    <!-- Section 2: Continuous Solar Timeline + Mood + Weather -->
+    <section class="panel-section">
+      <div class="section-title">
+        <span>日照时间轴 &amp; 实时天气</span>
+        <button id="btn-solar-play" class="mini-link">▶ 流转</button>
+      </div>
+      <div class="slider-group solar-group">
+        <div class="slider-head">
+          <span>太阳时刻</span>
+          <span id="val-solar-time" class="solar-clock">14:30</span>
+        </div>
+        <input type="range" id="rng-solar-time" min="6.0" max="22.0" step="0.1" value="14.5" />
+      </div>
+      <div id="mood-grid" class="btn-grid-2"></div>
+      <div id="weather-grid" class="btn-grid-3 weather-row"></div>
+    </section>
+
+    <!-- Section 3: Contextual Layer & Dynamic Toggles -->
+    <section class="panel-section">
+      <div class="section-title">
+        <span>图层剖解与动态控制</span>
+      </div>
+      <div id="toggles-pond" class="toggle-list">
+        <label class="toggle-row">
+          <span>翡翠水体与波纹</span>
+          <input type="checkbox" id="chk-water" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span>滤池防腐木盖板</span>
+          <input type="checkbox" id="chk-filter-cover" />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span>4 仓过滤水流示踪</span>
+          <input type="checkbox" id="chk-filter-flow" checked />
+          <span class="switch"></span>
+        </label>
+      </div>
+      <div id="toggles-apartment" class="toggle-list hidden-block">
+        <label class="toggle-row">
+          <span>全屋吊顶与筒灯</span>
+          <input type="checkbox" id="chk-ceiling" />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span>全屋室内氛围暖灯</span>
+          <input type="checkbox" id="chk-apt-lights" checked />
+          <span class="switch"></span>
+        </label>
+      </div>
+      <div class="toggle-list shared-toggles">
+        <label class="toggle-row">
+          <span>3D 空间热点标注</span>
+          <input type="checkbox" id="chk-hotspots" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <span>实时动画与微风粒子</span>
+          <input type="checkbox" id="chk-animate" checked />
+          <span class="switch"></span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Section 4: Live 3D Cross-Section Clipping -->
+    <section class="panel-section">
+      <div class="section-title">
+        <span>实时 3D 剖切面</span>
+        <button id="btn-reset-clip" class="mini-link">重置</button>
+      </div>
+      <div class="slider-group">
+        <div class="slider-head">
+          <span>东西剖切 (X)</span>
+          <span id="val-clip-x">12.0 m</span>
+        </div>
+        <input type="range" id="rng-clip-x" min="1.2" max="12.2" step="0.1" value="12.2" />
+      </div>
+      <div class="slider-group">
+        <div class="slider-head">
+          <span>南北剖切 (Y)</span>
+          <span id="val-clip-y">9.0 m</span>
+        </div>
+        <input type="range" id="rng-clip-y" min="1.2" max="9.2" step="0.1" value="9.2" />
+      </div>
+    </section>
+  </aside>
+
+  <!-- Pond Ecological Water-Quality Simulator & Direct Device Workbench Drawer -->
+  <div id="eco-drawer" class="info-card workbench-card hidden" role="dialog" aria-label="生态水质仿真与设备中控">
+    <div class="hcard-header">
+      <span class="hcard-cat">实时生态水质仿真</span>
+      <span id="eco-grade" class="eco-grade grade-good">极优 · 翡翠净水</span>
+      <button id="eco-close" class="hcard-close" title="收起面板">✕</button>
+    </div>
+
+    <div class="eco-meters">
+      <div class="meter-row">
+        <div class="meter-head"><span>溶氧量 DO</span><strong id="val-eco-do">8.4 mg/L</strong></div>
+        <div class="meter-bar"><div id="bar-eco-do" class="meter-fill fill-jade" style="width:88%"></div></div>
+      </div>
+      <div class="meter-row">
+        <div class="meter-head"><span>水质清澈度</span><strong id="val-eco-clarity">96%</strong></div>
+        <div class="meter-bar"><div id="bar-eco-clarity" class="meter-fill fill-aqua" style="width:96%"></div></div>
+      </div>
+      <div class="meter-row">
+        <div class="meter-head"><span>氨氮负荷 NH₃</span><strong id="val-eco-nh3">0.04 mg/L</strong></div>
+        <div class="meter-bar"><div id="bar-eco-nh3" class="meter-fill fill-gold" style="width:12%"></div></div>
+      </div>
+    </div>
+
+    <div class="slider-group eco-flow-slider">
+      <div class="slider-head">
+        <span>4 号仓变频水泵流量</span>
+        <span id="val-pump-flow">100%</span>
+      </div>
+      <input type="range" id="rng-pump-flow" min="0" max="150" step="5" value="100" />
+    </div>
+
+    <div class="btn-grid-2 eco-device-grid">
+      <button id="dev-pump" class="cbtn active">⚙ 循环水泵：开</button>
+      <button id="dev-uv" class="cbtn active">💠 UV 杀菌：开</button>
+      <button id="dev-aerator" class="cbtn active">🫧 池底曝气：开</button>
+      <button id="dev-valve" class="cbtn">🔴 1号仓排污</button>
+    </div>
+
+    <div class="eco-demo-row">
+      <button id="btn-sim-algae" class="mini-btn mini-btn-warn">🦠 模拟停滤绿藻浑水</button>
+      <button id="btn-sim-purify" class="mini-btn mini-btn-jade">✨ 一键全开净化</button>
+    </div>
+  </div>
+
+  <!-- Apartment Real-Time Interior Material & Smart Home Studio Drawer -->
+  <div id="style-drawer" class="info-card workbench-card hidden" role="dialog" aria-label="95㎡ 实时家装换装工坊">
+    <div class="hcard-header">
+      <span class="hcard-cat hcard-cat-gold">实时家装换装 &amp; 智能家居</span>
+      <button id="style-close" class="hcard-close" title="收起工坊">✕</button>
+    </div>
+
+    <div class="style-group">
+      <div class="style-label">全屋地板材质</div>
+      <div id="style-floor-grid" class="btn-grid-2"></div>
+    </div>
+    <div class="style-group">
+      <div class="style-label">墙面乳胶漆色系</div>
+      <div id="style-wall-grid" class="btn-grid-2"></div>
+    </div>
+    <div class="style-group">
+      <div class="style-label">沙发与软装布艺</div>
+      <div id="style-fabric-grid" class="btn-grid-2"></div>
+    </div>
+    <p class="style-tip">提示：直接左键点击 3D 里的 <strong>房门 / 推拉门 / 电视 / 显示器 / 洗衣机 / 灯具</strong> 均可实时联动操作！</p>
+  </div>
+
+  <!-- Hotspot Detail Knowledge Card -->
+  <div id="hotspot-card" class="info-card hidden" role="dialog" aria-live="polite">
+    <div class="hcard-header">
+      <span id="hcard-cat" class="hcard-cat">地下四仓过滤</span>
+      <button id="hcard-close" class="hcard-close" title="关闭详情">✕</button>
+    </div>
+    <h3 id="hcard-title">1 号涡流沉淀仓</h3>
+    <div id="hcard-metrics" class="hcard-metrics"></div>
+    <p id="hcard-desc"></p>
+    <div class="hcard-footer">
+      <button id="hcard-prev" class="mini-btn">← 上一处</button>
+      <span id="hcard-index" class="hcard-index">1 / 8</span>
+      <button id="hcard-next" class="mini-btn">下一处 →</button>
+    </div>
+  </div>
+
+  <!-- Koi Species Encyclopedia & Fish-Cam Card -->
+  <div id="koi-card" class="info-card koi-card hidden" role="dialog" aria-live="polite">
+    <div class="hcard-header">
+      <span id="kcard-rank" class="hcard-cat hcard-cat-gold">御三家之首</span>
+      <button id="kcard-close" class="hcard-close" title="关闭锦鲤图鉴">✕</button>
+    </div>
+    <div class="koi-title-row">
+      <span id="kcard-dot" class="koi-swatch"></span>
+      <h3 id="kcard-title">#01 红白锦鲤</h3>
+      <span id="kcard-en" class="koi-en">Kohaku</span>
+    </div>
+    <div id="kcard-metrics" class="hcard-metrics"></div>
+    <p id="kcard-desc"></p>
+    <div class="koi-actions">
+      <button id="btn-fish-follow" class="follow-btn">🎥 开启水下跟随追拍视角</button>
+    </div>
+    <div class="hcard-footer">
+      <button id="kcard-prev" class="mini-btn">← 上一尾</button>
+      <span id="kcard-index" class="hcard-index">1 / 22</span>
+      <button id="kcard-next" class="mini-btn">下一尾 →</button>
+    </div>
+  </div>
+
+  <!-- Cinematic Auto Tour Subtitle Banner -->
+  <div id="tour-banner" class="tour-banner hidden">
+    <span class="tour-dot"></span>
+    <span id="tour-caption">电影级巡游中…</span>
+    <span id="tour-step" class="tour-step">1 / 6</span>
+    <button id="btn-tour-stop" class="tour-stop-btn">退出巡游</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Bottom-Center Interactive Sandbox Tool Dock -->
+  <nav id="tool-dock" class="tool-dock" aria-label="3D 深度交互工具栏">
+    <!-- Pond Tools -->
+    <div id="dock-pond" class="dock-group">
+      <button class="dock-btn active" data-tool="interact" title="点击水面投喂 / 点击锦鲤追拍 / 直点水泵 UV 曝气盘灯笼">
+        <span>🐟</span><em>投喂/操控</em>
+      </button>
+      <button class="dock-btn" data-tool="laser" title="按住左键在水面划动，生成水下光点逗鱼追游">
+        <span>✨</span><em>光点逗鱼</em>
+      </button>
+      <button class="dock-btn" data-tool="lantern" title="点击水面放下发光漂浮莲花许愿河灯（夜景最美）">
+        <span>🏮</span><em>放河灯<b id="badge-lanterns" class="dock-badge hidden-block">0</b></em>
+      </button>
+      <button id="btn-spawn-koi" class="dock-btn dock-btn-action" title="随机放生一尾新锦鲤入池（最多 40 尾）">
+        <span>➕</span><em>放生锦鲤</em>
+      </button>
+      <button id="btn-open-eco" class="dock-btn dock-btn-action" title="打开实时水质仿真仪表盘与滤池设备中控">
+        <span>🧪</span><em>水质仿真</em>
+      </button>
+    </div>
+
+    <!-- Apartment Tools -->
+    <div id="dock-apartment" class="dock-group hidden-block">
+      <button class="dock-btn active" data-tool="interact" title="直接点击房门开合、电视换台、洗衣机启动、分区开关灯">
+        <span>👆</span><em>家居直点</em>
+      </button>
+      <button id="btn-open-style" class="dock-btn dock-btn-action" title="实时切换全屋地板材质、墙漆与软装布艺配色">
+        <span>🎨</span><em>软装换装</em>
+      </button>
+      <button id="btn-toggle-doors" class="dock-btn dock-btn-action" title="一键推开或关闭全屋 6 扇门与玻璃推拉门">
+        <span>🚪</span><em>一键开关门</em>
+      </button>
+      <button id="btn-cycle-tv" class="dock-btn dock-btn-action" title="切换客厅智能电视动态播映画面">
+        <span>📺</span><em>电视换台</em>
+      </button>
+    </div>
+
+    <div class="dock-sep"></div>
+
+    <!-- Shared 3D Measure Tool -->
+    <button class="dock-btn" data-tool="measure" title="在 3D 任意两点点击测量真实厘米级距离">
+      <span>📏</span><em>3D测距</em>
+    </button>
+    <button id="btn-clear-extras" class="dock-btn dock-btn-clear hidden-block" title="清空当前所有测距线与水面河灯">
+      <span>🗑</span><em>清空</em>
+    </button>
+  </nav>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
